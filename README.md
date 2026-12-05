@@ -82,3 +82,4 @@ check passes with a warning, so review those PRs with `/code-review`.
 The review token comes from a Claude subscription and lasts a year. To
 rotate it, run `claude setup-token` again and rerun `scripts/baseline
 secret` for every repo.
+
