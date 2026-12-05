@@ -62,7 +62,8 @@ scripts/baseline org-ruleset HallowedRS
 # feature and chore, then deletes GitHub's other default labels.
 scripts/baseline labels OWNER/REPO
 
-# List active repos missing the guide, a ruleset or the secret.
+# List active repos missing the guide, the Dependabot config, a ruleset or
+# the secret.
 scripts/baseline audit
 ```
 

@@ -330,6 +330,8 @@ audit()
 			missing=()
 			gh api "repos/$repo/contents/CONTRIBUTING.md" --silent \
 				2>/dev/null || missing+=(CONTRIBUTING.md)
+			gh api "repos/$repo/contents/.github/dependabot.yml" \
+				--silent 2>/dev/null || missing+=(dependabot.yml)
 			gh api "repos/$repo/rulesets" --paginate --jq '.[].name' \
 				2>/dev/null | grep -qxE '(org-)?default-branch' ||
 				missing+=(ruleset)
