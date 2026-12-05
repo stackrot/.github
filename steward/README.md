@@ -106,10 +106,16 @@ treat it as trusted from here on:
 
 ### 4. Trusted PRs
 
-- Dependabot PRs: if every check passes, squash-merge with
-  `--delete-branch`, then confirm the push workflows pass. If a check
-  fails, fix it on the PR's branch when the fix is small, or open a `chore`
-  issue explaining what the upgrade needs.
+- Dependabot PRs: a repo's PRs whose checks all pass count as one work
+  item, and are the last thing the run does in that repo: after step 5's
+  push to it, if there is one. Squash-merge them with `--delete-branch`
+  one straight after another, without waiting for workflows in between,
+  then confirm the push workflows of the last merge pass. Back-to-back
+  merges let the queued runs collapse, where waiting would run CI and the
+  deploy once per PR. Skip a PR that no longer merges cleanly; Dependabot
+  rebases it for a later run. If a check fails, fix it on the PR's branch
+  when the fix is small, or open a `chore` issue explaining what the
+  upgrade needs.
 - Your own PRs (marked `<!-- repo-steward -->`): carry on with them. Fix
   failing checks, fix or answer each review thread and resolve it, merge
   when green, and confirm the deploy.
@@ -123,6 +129,19 @@ Work open issues from `stackrot` (and approved ones from step 3) that have
 no assignee, no `needs-approval`, and no open PR that closes them (`gh issue
 view N --json closedByPullRequestsReferences`). Oldest first. Stop when
 steps 4 and 5 together have taken on the run's limit of work items.
+
+On HallowedRS repos, where every push runs paid CI and a deploy, batch the
+routine work:
+
+- An issue labelled `bug` can be worked in any run.
+- Every other HallowedRS issue (`chore`, `feature`, or no type label) is
+  worked only in the day's batch run, and waits otherwise.
+- The batch run is a run that starts at or after 05:00 UTC while
+  `~/.cache/repo-steward/batch` doesn't hold today's UTC date
+  (`date -u +%F`). It writes today's date there before step 4, and its
+  limit is 8 work items instead of the usual limit.
+
+`stackrot` repos are not batched.
 
 For each one:
 
