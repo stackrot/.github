@@ -12,6 +12,7 @@ usage()
 {
 	cat >&2 <<-EOF
 	usage: baseline files DIR
+	       baseline refresh DIR
 	       baseline settings OWNER/REPO [CHECK...]
 	       baseline secret TOKEN_FILE OWNER/REPO...
 	       baseline org-ruleset ORG
@@ -120,6 +121,58 @@ files()
 	fi
 	echo "Now replace the guide's Development section with this repo's" \
 		"build and test commands."
+}
+
+# Succeeds if FILE is a copy of an earlier committed version of the shared
+# file at REL, a path in this repo.
+is_old_copy()
+{
+	local rel=$1 file=$2 rev
+
+	while read -r rev; do
+		if git -C "$root" show "$rev:$rel" 2>/dev/null |
+		   cmp -s - "$file"; then
+			return 0
+		fi
+	done < <(git -C "$root" log --format=%H -- "$rel")
+	return 1
+}
+
+# Brings a checkout's copy of a shared file up to date, but only when it
+# is an unedited earlier version of ours. A file the repo has changed is
+# its own, and is left alone.
+update()
+{
+	local rel=$1 dst=$2
+
+	[[ -e $dst ]] || return 0
+	if cmp -s "$root/$rel" "$dst"; then
+		echo "current  $dst"
+	elif is_old_copy "$rel" "$dst"; then
+		cp "$root/$rel" "$dst"
+		echo "updated  $dst"
+	else
+		echo "custom   $dst"
+	fi
+}
+
+# Updates the shared files a checkout already has. The guide is left out:
+# every repo edits its own.
+refresh()
+{
+	local dir=$1 f
+
+	update .github/pull_request_template.md \
+		"$dir/.github/pull_request_template.md"
+	for f in "$root"/.github/ISSUE_TEMPLATE/*.yml; do
+		update ".github/ISSUE_TEMPLATE/${f##*/}" \
+			"$dir/.github/ISSUE_TEMPLATE/${f##*/}"
+	done
+	for f in "$root"/templates/workflows/*.yml; do
+		update "templates/workflows/${f##*/}" \
+			"$dir/.github/workflows/${f##*/}"
+	done
+	update templates/dependabot.yml "$dir/.github/dependabot.yml"
 }
 
 ruleset_json()
@@ -297,6 +350,10 @@ case $cmd in
 files)
 	(($# == 1)) || usage
 	files "$1"
+	;;
+refresh)
+	(($# == 1)) || usage
+	refresh "$1"
 	;;
 settings)
 	(($# >= 1)) || usage

@@ -47,6 +47,11 @@ scripts/baseline settings OWNER/REPO "ci / test"
 # its security section when the repo is private.
 scripts/baseline files /path/to/checkout
 
+# After changing a shared file here: bring a checkout's copies up to date.
+# It replaces a file only when the checkout's copy is an unedited earlier
+# version of ours, and reports the ones a repo has made its own.
+scripts/baseline refresh /path/to/checkout
+
 # For an organisation on GitHub Team: a ruleset covering every repo,
 # including new ones. Every repo then needs the baseline files before any
 # other PR can merge.
