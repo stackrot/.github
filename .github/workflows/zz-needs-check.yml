@@ -1,0 +1,47 @@
+# Throwaway: checks how a job with `needs` behaves when the job it needs
+# is skipped or fails. Never merged.
+name: Needs check (throwaway)
+
+on:
+  pull_request:
+  push:
+    branches: [ci-needs-semantics-check]
+
+permissions: {}
+
+jobs:
+  changes:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      docs: ${{ steps.d.outputs.docs }}
+    steps:
+      - id: d
+        env:
+          MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          echo docs=false >> "$GITHUB_OUTPUT"
+          case $MESSAGE in *FAIL*) exit 1 ;; esac
+
+  e2e:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.result != 'failure' }}
+    strategy:
+      matrix:
+        shard: [1, 2]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - env:
+          E2E_SKIP_DOCS: ${{ needs.changes.outputs.docs == 'false' && '1' || '' }}
+          RESULT: ${{ needs.changes.result }}
+        run: echo "skip=[$E2E_SKIP_DOCS] changes=$RESULT"
+
+  deploy:
+    needs: [e2e]
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - run: echo deployed
