@@ -10,21 +10,18 @@ permissions: {}
 
 jobs:
   check:
+    # A dependency update has nothing to check. Skipping the job starts no
+    # runner, and a skipped check still satisfies the ruleset.
+    if: >-
+      ${{ github.event.pull_request.user.login != 'dependabot[bot]'
+      && github.event.pull_request.user.login != 'renovate[bot]' }}
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
       - name: Check the linked issue and AI disclosure
         env:
-          AUTHOR: ${{ github.event.pull_request.user.login }}
           BODY: ${{ github.event.pull_request.body }}
         run: |
-          case $AUTHOR in
-          dependabot\[bot\] | renovate\[bot\])
-            echo "Dependency update from $AUTHOR: nothing to check."
-            exit 0
-            ;;
-          esac
-
           # Drop HTML comments so the template's hints don't count, and the
           # carriage returns that PRs written in the browser carry.
           body=$(printf '%s' "$BODY" | tr -d '\r' | perl -0pe 's/<!--.*?-->//gs')
