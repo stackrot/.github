@@ -41,19 +41,30 @@ unsubscribe()
 # hasn't joined in by hand, so nothing on it is stackrot's own conversation.
 agents_own()
 {
-	local path=$1 opener own
+	local path=$1 pull=${1/\/issues\//\/pulls\/} kind source own
+	local sources=("$path/comments")
 
 	# Anyone can paste the footer, so it counts only on stackrot's threads.
-	opener=$(gh api "$path" --jq "if .user.login == \"dependabot[bot]\"
+	kind=$(gh api "$path" --jq "if .user.login == \"dependabot[bot]\"
 		or (.user.login == \"stackrot\"
 			and ((.body // \"\") | contains(\"$footer\")))
-		then \"agents\" else \"\" end")
-	[[ $opener == agents ]] || return 1
-	own=$(gh api "$path/comments" --paginate --jq \
-		"[.[] | select(.user.login == \"stackrot\"
-			and (.body | contains(\"$footer\") | not))] | length" |
-		awk '{s += $1} END {print s + 0}')
-	((own == 0))
+		then (if .pull_request then \"pull\" else \"issue\" end)
+		else \"\" end") || return 1
+	[[ -n $kind ]] || return 1
+	if [[ $kind == pull ]]; then
+		sources+=("$pull/comments" "$pull/reviews")
+	fi
+	for source in "${sources[@]}"; do
+		# GitHub wraps inline comments in a review with an empty body,
+		# which says nothing about who wrote them.
+		own=$(gh api "$source" --paginate --jq \
+			"[.[] | select(.user.login == \"stackrot\"
+				and (.body // \"\") != \"\"
+				and (.body | contains(\"$footer\") | not))]
+				| length" |
+			awk '{s += $1} END {print s + 0}') || return 1
+		((own == 0)) || return 1
+	done
 }
 
 sweep_threads()
