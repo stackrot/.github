@@ -1,0 +1,34 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Dependabot bumps the action but not the prompts that name its
+      # version, and every repo's AI disclosure comes from those prompts.
+      - name: Check the action version in the AI disclosure
+        run: |
+          status=0
+          for f in .github/workflows/reusable-*.yml; do
+            grep -q 'uses: anthropics/claude-code-action@' "$f" || continue
+            used=$(sed -nE 's|.*uses: anthropics/claude-code-action@[^ ]+ # (v[0-9.]+).*|\1|p' "$f" | sort -u)
+            named=$(grep -oE 'anthropics/claude-code-action v[0-9.]+' "$f" | cut -d' ' -f2 | sort -u || true)
+            if [[ -z $used || $used != "$named" ]]; then
+              echo "::error file=$f::Runs claude-code-action ${used:-(no version comment)}, but the disclosure names ${named:-none}."
+              status=1
+            fi
+          done
+          exit $status

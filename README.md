@@ -82,6 +82,10 @@ A PR that changes `claude-review.yml` can't be reviewed by Claude, since
 the action won't run a workflow that differs from the default branch's. The
 check passes with a warning, so review those PRs with `/code-review`.
 
+The Claude workflows name their `claude-code-action` version in the AI
+disclosure. Dependabot only updates the `uses:` line, so CI fails its PR until
+the prompts in both reusable workflows name the new version too.
+
 The review token comes from a Claude subscription and lasts a year. To
 rotate it, run `claude setup-token` again and rerun `scripts/baseline
 secret` for every repo.
