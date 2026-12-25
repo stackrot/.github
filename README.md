@@ -1,9 +1,10 @@
 # .github
 
 The PR workflow baseline shared by every `stackrot` and `HallowedRS` repo.
-Every change lands through an issue and a squash-merged pull request, with
-CI, a PR policy check and a Claude code review. `CONTRIBUTING.md` explains
-the process.
+The maintainer, and AI agents working as the maintainer, push straight to the
+default branch. Everyone else's changes land through an issue and a
+squash-merged pull request, with CI, a PR policy check and a Claude code
+review. `CONTRIBUTING.md` explains the process.
 
 This repo also supplies the default community health files for `stackrot`
 repos that don't have their own.
