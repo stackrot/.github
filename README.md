@@ -33,7 +33,8 @@ scripts/baseline secret TOKEN_FILE OWNER/REPO...
 # Squash-only merges, auto-merge, delete merged branches, labels, and the
 # default-branch ruleset requiring the policy and review checks. Rerun it
 # with the repo's own CI check runs after the name once they've reported on
-# a PR, so the ruleset requires them too.
+# a PR, so the ruleset requires them too. The names given replace any CI
+# checks already required; without names, those stay as they are.
 scripts/baseline settings OWNER/REPO
 scripts/baseline settings OWNER/REPO "ci / test"
 
@@ -61,8 +62,8 @@ scripts/baseline org-ruleset HallowedRS
 # feature and chore, then deletes GitHub's other default labels.
 scripts/baseline labels OWNER/REPO
 
-# List active repos missing the guide, the Dependabot config, a ruleset or
-# the secret.
+# List active repos missing the guide, the Dependabot config, a ruleset,
+# the secret, or any required check of their own when they have CI.
 scripts/baseline audit
 ```
 
@@ -73,7 +74,9 @@ were missed. An @mention still notifies after unsubscribing, so the
 approval ping gets through.
 
 Only list checks that run on every PR. A required check that a path filter
-skips never reports, and the PR can't merge.
+skips never reports, and the PR can't merge. One that a job's `if` skips
+counts as passed. The policy and review checks skip Dependabot, so without a
+CI check in the ruleset its PRs can merge with CI red.
 
 A PR that changes `claude-review.yml` can't be reviewed by Claude, since
 the action won't run a workflow that differs from the default branch's. The

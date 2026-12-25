@@ -175,13 +175,56 @@ refresh()
 	update templates/dependabot.yml "$dir/.github/dependabot.yml"
 }
 
+# Prints the checks a repo's default branch requires on top of the base
+# ones, as a JSON array.
+ci_checks()
+{
+	local repo=$1 branch
+
+	# With no branch in the path, the API answers with an empty list.
+	branch=$(gh api "repos/$repo" --jq .default_branch) || return 1
+	gh api "repos/$repo/rules/branches/$branch" --paginate |
+		jq -cs '[.[][] | select(.type == "required_status_checks")
+			| .parameters.required_status_checks[]
+			| select(.context | IN($ARGS.positional[]) | not)]
+			| unique' --args "${base_checks[@]}"
+}
+
+# Prints how many workflows of its own a repo runs on pull requests, not
+# counting the two behind the base checks.
+count_pr_workflows()
+{
+	local repo=$1
+
+	gh api graphql -f owner="${repo%/*}" -f name="${repo#*/}" -f query='
+		query($owner: String!, $name: String!) {
+			repository(owner: $owner, name: $name) {
+				object(expression: "HEAD:.github/workflows") {
+					... on Tree {
+						entries {
+							name
+							object { ... on Blob { text } }
+						}
+					}
+				}
+			}
+		}' --jq '[.data.repository.object.entries[]?
+			| select(.name != "claude-review.yml"
+				and .name != "pr-policy.yml")
+			| .object.text // ""
+			| select(test("(?m)^(\"?on\"?:.*\\bpull_request\\b|\\s+(- *)?pull_request *(:|#|$))"))
+			] | length'
+}
+
+# Takes the ruleset's name, whether it's for an organisation, and a JSON
+# array of the checks to require on top of the base ones.
 ruleset_json()
 {
-	local name=$1 org=$2
+	local name=$1 org=$2 extra=$3
 
-	shift 2
-	jq -n --arg name "$name" --argjson org "$org" '
-		$ARGS.positional as $checks
+	jq -n --arg name "$name" --argjson org "$org" \
+	    --argjson extra "$extra" '
+		([$ARGS.positional[] | {context: .}] + $extra) as $checks
 		| {
 			name: $name,
 			target: "branch",
@@ -216,10 +259,9 @@ ruleset_json()
 				{type: "required_status_checks", parameters: {
 					strict_required_status_checks_policy: false,
 					do_not_enforce_on_create: true,
-					required_status_checks:
-						[$checks[] | {context: .}]}}
+					required_status_checks: $checks}}
 			]
-		}' --args "$@"
+		}' --args "${base_checks[@]}"
 }
 
 # Creates the named ruleset at an API base, or replaces it if it exists.
@@ -276,9 +318,15 @@ labels()
 
 settings()
 {
-	local repo=$1
+	local repo=$1 extra
 
 	shift
+	# Without names, keep the CI checks the ruleset already requires.
+	if (($#)); then
+		extra=$(jq -nc '[$ARGS.positional[] | {context: .}]' --args "$@")
+	else
+		extra=$(ci_checks "$repo")
+	fi
 	gh api -X PATCH "repos/$repo" \
 		-F allow_squash_merge=true \
 		-F allow_merge_commit=false \
@@ -298,7 +346,7 @@ settings()
 		echo "enabled  private vulnerability reporting"
 	fi
 	apply_ruleset "repos/$repo/rulesets" \
-		"$(ruleset_json default-branch false "${base_checks[@]}" "$@")"
+		"$(ruleset_json default-branch false "$extra")"
 }
 
 secret()
@@ -314,13 +362,13 @@ secret()
 org_ruleset()
 {
 	apply_ruleset "orgs/$1/rulesets" \
-		"$(ruleset_json org-default-branch true "${base_checks[@]}")"
+		"$(ruleset_json org-default-branch true "[]")"
 }
 
 # Lists active repos that are missing part of the baseline.
 audit()
 {
-	local owner repo missing
+	local owner repo missing workflows checks
 
 	(($#)) || set -- stackrot HallowedRS
 	for owner in "$@"; do
@@ -335,6 +383,15 @@ audit()
 			gh api "repos/$repo/rulesets" --paginate --jq '.[].name' \
 				2>/dev/null | grep -qxE '(org-)?default-branch' ||
 				missing+=(ruleset)
+			# GitHub counts the base checks as passed when they skip
+			# a Dependabot PR, so with nothing else required it can
+			# merge while the repo's own CI is red.
+			workflows=$(count_pr_workflows "$repo" 2>/dev/null) ||
+				workflows=1
+			checks=$(ci_checks "$repo" 2>/dev/null) || checks="[]"
+			if ((workflows > 0)) && [[ $checks == "[]" ]]; then
+				missing+=(required-ci-checks)
+			fi
 			gh secret list -R "$repo" --json name --jq '.[].name' \
 				2>/dev/null | grep -qx CLAUDE_CODE_OAUTH_TOKEN ||
 				missing+=(secret)
