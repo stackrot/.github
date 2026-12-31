@@ -58,9 +58,9 @@ scripts/baseline refresh /path/to/checkout
 # other PR can merge.
 scripts/baseline org-ruleset HallowedRS
 
-# Just the label set: bug, feature, chore, found-in-passing,
-# needs-approval and approved. Moves enhancement and documentation onto
-# feature and chore, then deletes GitHub's other default labels.
+# Just the label set: bug, feature, chore, found-in-passing and
+# needs-approval. Moves enhancement and documentation onto feature and
+# chore, then deletes GitHub's other default labels.
 scripts/baseline labels OWNER/REPO
 
 # List active repos missing the guide, the Dependabot config, a ruleset,

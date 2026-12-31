@@ -34,7 +34,7 @@ jobs:
           MENTION: ${{ inputs.user }}
         run: |
           gh api "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments" --silent \
-            -f body="@$MENTION an agent is waiting for your approval here. Read its comment above, then add the \`approved\` label to let it carry on, or close this."
+            -f body="@$MENTION an agent is waiting for your approval here. Read its comment above, then approve it in T3 Code or by mentioning Claude here, or close this."
 
   assign:
     if: >-

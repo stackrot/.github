@@ -310,7 +310,7 @@ labels()
 {
 	local repo=$1 pair from n name
 
-	# A type, where it came from, and the agent's approval state. Closing as
+	# A type, where it came from, and whether an agent is waiting. Closing as
 	# "not planned" or "duplicate" stands in for wontfix and friends.
 	gh label create bug -R "$repo" --force --color d73a4a \
 		--description "Something isn't working"
@@ -322,8 +322,6 @@ labels()
 		--description "Spotted while working on something else"
 	gh label create needs-approval -R "$repo" --force --color d93f0b \
 		--description "An agent is waiting for stackrot's go-ahead"
-	gh label create approved -R "$repo" --force --color 0e8a16 \
-		--description "stackrot has OK'd an agent acting on this"
 
 	# Move GitHub's default labels onto the set, then drop them. Dependabot's
 	# own labels stay, as it recreates them anyway.
@@ -336,7 +334,7 @@ labels()
 				-f "labels[]=${pair##*:}" --silent
 		done
 	done
-	for name in enhancement documentation duplicate invalid wontfix \
+	for name in approved enhancement documentation duplicate invalid wontfix \
 	    question "good first issue" "help wanted" accessibility; do
 		gh label delete "$name" -R "$repo" --yes 2>/dev/null || true
 	done
@@ -365,7 +363,7 @@ settings()
 	echo "settings $repo: squash only, auto-merge, delete merged branches"
 	labels "$repo" >/dev/null
 	echo "labels   $repo: bug, feature, chore, found-in-passing," \
-		"needs-approval, approved"
+		"needs-approval"
 	if [[ $(gh api "repos/$repo" --jq .visibility) == public ]]; then
 		gh api -X PUT "repos/$repo/private-vulnerability-reporting" \
 			--silent
