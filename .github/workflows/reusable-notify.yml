@@ -1,6 +1,8 @@
 # Mentions the maintainer when an agent labels an issue or PR
 # needs-approval. Agents post as the maintainer, and GitHub doesn't notify
 # anyone about their own comments, so this posts as github-actions[bot].
+# An issue or PR somebody else opens gets no automated reply: the maintainer
+# is assigned, which notifies them without a comment.
 # Each repo calls this from its own notify.yml.
 name: Notify
 
@@ -8,7 +10,7 @@ on:
   workflow_call:
     inputs:
       user:
-        description: Who to mention
+        description: Who to notify
         type: string
         default: stackrot
 
@@ -16,7 +18,9 @@ permissions: {}
 
 jobs:
   mention:
-    if: ${{ github.event.label.name == 'needs-approval' }}
+    if: >-
+      github.event.label.name == 'needs-approval'
+      && (github.event.issue.user.login || github.event.pull_request.user.login) == inputs.user
     runs-on: ubuntu-latest
     timeout-minutes: 2
     permissions:
@@ -31,3 +35,23 @@ jobs:
         run: |
           gh api "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments" --silent \
             -f body="@$MENTION an agent is waiting for your approval here. Read its comment above, then add the \`approved\` label to let it carry on, or close this."
+
+  assign:
+    if: >-
+      github.event.action == 'opened'
+      && (github.event.issue.user.login || github.event.pull_request.user.login) != inputs.user
+      && (github.event.issue.user.type || github.event.pull_request.user.type) != 'Bot'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      issues: write
+      pull-requests: write
+    steps:
+      - name: Assign the maintainer
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.issue.number || github.event.pull_request.number }}
+          MAINTAINER: ${{ inputs.user }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/issues/$NUMBER/assignees" --silent \
+            -f "assignees[]=$MAINTAINER"

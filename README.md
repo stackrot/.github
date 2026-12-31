@@ -74,6 +74,9 @@ every comment and merge on them. After opening one, an agent runs
 were missed. An @mention still notifies after unsubscribing, so the
 approval ping gets through.
 
+Issues and PRs from anyone else get no automated replies. `notify.yml`
+assigns stackrot to them, which sends the notification.
+
 Only list checks that run on every PR. A required check that a path filter
 skips never reports, and the PR can't merge. One that a job's `if` skips
 counts as passed. The policy and review checks skip Dependabot, so without a
