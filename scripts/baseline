@@ -280,6 +280,32 @@ apply_ruleset()
 	echo "ruleset  $name on $base"
 }
 
+# Lets notify.yml run on pull requests in a public repo, where GitHub blocks
+# pull_request_target unless a policy allows it. Other workflows keep the
+# default. notify.yml never checks out a PR's code.
+apply_notify_policy()
+{
+	local base=repos/$1/actions/policies body id
+	local name=notify-events
+
+	body=$(jq -n --arg name "$name" '{
+		name: $name,
+		enforcement: "active",
+		conditions: {workflow_path: {
+			include: [".github/workflows/notify.yml"], exclude: []}},
+		rules: [{type: "restrict_action_events", parameters: {
+			allowed_events: ["issues", "pull_request_target"]}}]
+	}')
+	id=$(gh api "$base" --paginate \
+		--jq ".policies[] | select(.name == \"$name\") | .id")
+	if [[ -n $id ]]; then
+		gh api -X PUT "$base/$id" --input - <<<"$body" >/dev/null
+	else
+		gh api -X POST "$base" --input - <<<"$body" >/dev/null
+	fi
+	echo "policy   $name on repos/$1"
+}
+
 labels()
 {
 	local repo=$1 pair from n name
@@ -344,6 +370,7 @@ settings()
 		gh api -X PUT "repos/$repo/private-vulnerability-reporting" \
 			--silent
 		echo "enabled  private vulnerability reporting"
+		apply_notify_policy "$repo"
 	fi
 	apply_ruleset "repos/$repo/rulesets" \
 		"$(ruleset_json default-branch false "$extra")"
